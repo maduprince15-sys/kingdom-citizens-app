@@ -1,7 +1,7 @@
 {
-  "name": "Kingdom Citizens",
+  "name": "The Kingdom Citizens",
   "short_name": "Citizens",
-  "start_url": "/",
+  "start_url": "/app",
   "display": "standalone",
   "background_color": "#12090b",
   "theme_color": "#12090b",
@@ -16,5 +16,7 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/"
 }
