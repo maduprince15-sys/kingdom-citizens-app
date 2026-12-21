@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import AppHomeEntry from './components/AppHomeEntry'
 import PublicHeader from './components/PublicHeader'
 import PublicFooter from './components/PublicFooter'
 import PinnedAnnouncementSlider from './components/PinnedAnnouncementSlider'
@@ -31,6 +32,7 @@ export default async function HomePage() {
 
   return (
     <main className="kc-site kc-mobile-shell min-h-screen bg-[#050303] text-white">
+      <AppHomeEntry />
       <PublicHeader />
       <section className="relative isolate overflow-hidden border-b border-[#b68a53]/20 px-4 py-14 sm:py-20 md:px-8">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_77%_28%,rgba(142,45,54,.23),transparent_40%),radial-gradient(circle_at_14%_84%,rgba(157,118,58,.12),transparent_45%)]" />
