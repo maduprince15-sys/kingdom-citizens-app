@@ -1,0 +1,133 @@
+{
+  "target": "http://127.0.0.1:3000",
+  "viewports": [
+    {
+      "width": 320,
+      "overflow": false,
+      "height": 886,
+      "navBottom": 844,
+      "viewport": 844,
+      "links": [
+        {
+          "name": "Home",
+          "href": "/app",
+          "height": 52
+        },
+        {
+          "name": "Library",
+          "href": "/public/books",
+          "height": 52
+        },
+        {
+          "name": "Gatherings",
+          "href": "/public/meetings",
+          "height": 52
+        },
+        {
+          "name": "Account",
+          "href": "/dashboard",
+          "height": 52
+        }
+      ],
+      "featureBottom": 319.96875,
+      "errors": []
+    },
+    {
+      "width": 360,
+      "overflow": false,
+      "height": 879,
+      "navBottom": 844,
+      "viewport": 844,
+      "links": [
+        {
+          "name": "Home",
+          "href": "/app",
+          "height": 52
+        },
+        {
+          "name": "Library",
+          "href": "/public/books",
+          "height": 52
+        },
+        {
+          "name": "Gatherings",
+          "href": "/public/meetings",
+          "height": 52
+        },
+        {
+          "name": "Account",
+          "href": "/dashboard",
+          "height": 52
+        }
+      ],
+      "featureBottom": 319.96875,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "overflow": false,
+      "height": 879,
+      "navBottom": 844,
+      "viewport": 844,
+      "links": [
+        {
+          "name": "Home",
+          "href": "/app",
+          "height": 52
+        },
+        {
+          "name": "Library",
+          "href": "/public/books",
+          "height": 52
+        },
+        {
+          "name": "Gatherings",
+          "href": "/public/meetings",
+          "height": 52
+        },
+        {
+          "name": "Account",
+          "href": "/dashboard",
+          "height": 52
+        }
+      ],
+      "featureBottom": 319.96875,
+      "errors": []
+    },
+    {
+      "width": 430,
+      "overflow": false,
+      "height": 879,
+      "navBottom": 844,
+      "viewport": 844,
+      "links": [
+        {
+          "name": "Home",
+          "href": "/app",
+          "height": 52
+        },
+        {
+          "name": "Library",
+          "href": "/public/books",
+          "height": 52
+        },
+        {
+          "name": "Gatherings",
+          "href": "/public/meetings",
+          "height": 52
+        },
+        {
+          "name": "Account",
+          "href": "/dashboard",
+          "height": 52
+        }
+      ],
+      "featureBottom": 319.96875,
+      "errors": []
+    }
+  ],
+  "standaloneEntry": "PASS",
+  "websiteSeparate": "PASS",
+  "guestAccountRedirect": "PASS",
+  "manifestIdentity": "PASS"
+}
