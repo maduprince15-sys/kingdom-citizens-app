@@ -557,9 +557,11 @@ it('rejects disabled accounts and incomplete imported identity records without o
   await expect(exchangeFirebaseSession(tokens[B])).rejects.toThrow()
   await admin.auth.updateUser(B, { disabled: false })
   await admin.db.doc(`profiles/${B}`).delete()
-  await expect(exchangeFirebaseSession(tokens[B])).rejects.toMatchObject({
-    status: 409,
-  })
+  await expect(exchangeFirebaseSession(await idToken(B))).rejects.toMatchObject(
+    {
+      status: 409,
+    }
+  )
   expect((await admin.db.doc(`citizens/${B}`).get()).data()?.role).toBe(
     'member'
   )
@@ -693,8 +695,354 @@ it('fails closed on mismatched imported profile or authority UIDs', async () => 
   await assertFails(getDoc(doc(db(B), `profiles/${B}`)))
   await admin.db.doc(`profiles/${B}`).update({ uid: B })
   await admin.db.doc(`citizens/${B}`).update({ uid: C })
-  await expect(
-    exchangeFirebaseSession(await idToken(B))
-  ).rejects.toThrow()
+  await expect(exchangeFirebaseSession(await idToken(B))).rejects.toThrow()
   await assertFails(getDoc(doc(db(B), `profiles/${B}`)))
+})
+
+it('deactivates an account before provider synchronization and denies old cookies, tokens and direct Rules access', async () => {
+  const { controlFirebaseAccount } = await import('../../lib/firebase/session')
+  const owner = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken('synthetic-owner'))
+  )
+  const token = await idToken(B),
+    cookie = await exchangeFirebaseSession(token)
+  try {
+    await controlFirebaseAccount(owner, B, 'deactivate')
+    expect((await admin.auth.getUser(B)).disabled).toBe(true)
+    expect((await admin.db.doc(`citizens/${B}`).get()).data()?.active).toBe(
+      false
+    )
+    await expect(verifyFirebaseSession(cookie)).rejects.toThrow()
+    await expect(exchangeFirebaseSession(token)).rejects.toThrow()
+    await assertFails(getDoc(doc(db(B), `profiles/${B}`)))
+    expect(
+      (await admin.db.doc(`accountOperations/${B}`).get()).data()?.state
+    ).toBe('complete')
+    await controlFirebaseAccount(owner, B, 'deactivate') // authorized retry is idempotently restrictive
+  } finally {
+    await admin.auth.updateUser(B, { disabled: false })
+  }
+})
+it.each(['member', 'finance', 'teacher', 'moderator', 'admin'])(
+  '%s cannot deactivate accounts or self-promote through account controls',
+  async (role) => {
+    const { controlFirebaseAccount } = await import(
+      '../../lib/firebase/session'
+    )
+    const ctx = await verifyFirebaseSession(
+      await exchangeFirebaseSession(await idToken(`synthetic-${role}`))
+    )
+    await expect(
+      controlFirebaseAccount(ctx, C, 'deactivate')
+    ).rejects.toMatchObject({ status: 403 })
+  }
+)
+it('requires fresh authority, protects Owner/self, and permits Admin revocation only for lower offices', async () => {
+  const { controlFirebaseAccount } = await import('../../lib/firebase/session')
+  const owner = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken('synthetic-owner'))
+  )
+  const manager = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken('synthetic-admin'))
+  )
+  for (const target of ['synthetic-owner', 'synthetic-admin'])
+    await expect(
+      controlFirebaseAccount(manager, target, 'revoke')
+    ).rejects.toMatchObject({ status: 403 })
+  await expect(
+    controlFirebaseAccount(owner, owner.uid, 'deactivate')
+  ).rejects.toMatchObject({ status: 403 })
+  await expect(
+    controlFirebaseAccount({ ...owner, authTime: 1 }, B, 'deactivate')
+  ).rejects.toMatchObject({ status: 428 })
+  const cookie = await exchangeFirebaseSession(await idToken(C))
+  await controlFirebaseAccount(manager, C, 'revoke')
+  await expect(verifyFirebaseSession(cookie)).rejects.toThrow()
+  expect((await admin.auth.getUser(C)).disabled).toBe(false)
+})
+it('keeps authority inactive if provider deactivation fails and allows a safe authorized retry', async () => {
+  const { controlFirebaseAccount } = await import('../../lib/firebase/session')
+  const owner = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken('synthetic-owner'))
+  )
+  const failure = vi
+    .spyOn(admin.auth, 'updateUser')
+    .mockRejectedValueOnce(new Error('synthetic provider outage'))
+  try {
+    await expect(
+      controlFirebaseAccount(owner, B, 'deactivate')
+    ).rejects.toMatchObject({ status: 503 })
+    expect((await admin.db.doc(`citizens/${B}`).get()).data()?.active).toBe(
+      false
+    )
+    expect(
+      (await admin.db.doc(`accountOperations/${B}`).get()).data()?.state
+    ).toBe('pending')
+    await expect(
+      controlFirebaseAccount(owner, B, 'revoke')
+    ).rejects.toMatchObject({ status: 409 })
+    await assertFails(getDoc(doc(db(B), `profiles/${B}`)))
+  } finally {
+    failure.mockRestore()
+  }
+  try {
+    await controlFirebaseAccount(owner, B, 'deactivate')
+  } finally {
+    await admin.auth.updateUser(B, { disabled: false })
+  }
+})
+it('role changes invalidate existing target sessions without allowing stale privileged contexts', async () => {
+  const owner = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken('synthetic-owner'))
+  )
+  const cookie = await exchangeFirebaseSession(await idToken(B))
+  const stale = await verifyFirebaseSession(cookie)
+  await changeFirebaseRole(owner, B, 'admin')
+  await expect(verifyFirebaseSession(cookie)).rejects.toThrow()
+  const { publishFirebaseContent } = await import(
+    '../../lib/firebase/public-content'
+  )
+  await expect(
+    publishFirebaseContent(stale, 'forged', {
+      kind: 'book',
+      title: 'Synthetic',
+      published: true,
+    })
+  ).rejects.toThrow()
+})
+
+function migrationFixture(name: string) {
+  const batchId = `synthetic-migration-${name}`
+  return {
+    format: 'kc-synthetic-v1',
+    syntheticOnly: true,
+    batchId,
+    accounts: ['member', 'admin'].map((role) => ({
+      uid: `${batchId}-${role}`,
+      email: `${batchId}-${role}@example.invalid`,
+      displayName: 'Synthetic migration fixture',
+      role,
+    })),
+    content: [
+      {
+        id: `${batchId}-book`,
+        kind: 'book',
+        title: 'Synthetic staged book',
+        published: false,
+      },
+    ],
+  }
+}
+it('migrates only disabled synthetic identities with preserved UIDs, roles and references; reruns idempotently and rolls back', async () => {
+  const { migrateSyntheticAccounts, rollbackSyntheticAccounts } = await import(
+    '../../lib/firebase/synthetic-migration'
+  )
+  const fixture = migrationFixture('roundtrip'),
+    first = await migrateSyntheticAccounts(fixture)
+  expect(first.accounts).toBe(2)
+  expect(first.documents).toBe(7)
+  expect(await migrateSyntheticAccounts(fixture)).toMatchObject({
+    checksum: first.checksum,
+    idempotent: true,
+  })
+  for (const a of fixture.accounts) {
+    expect((await admin.auth.getUser(a.uid)).disabled).toBe(true)
+    expect(
+      (await admin.db.doc(`citizens/${a.uid}`).get()).data()
+    ).toMatchObject({ uid: a.uid, role: a.role, active: false })
+    expect(
+      (await admin.db.doc(`migrationReferences/${a.uid}`).get()).data()
+        ?.citizenUid
+    ).toBe(a.uid)
+  }
+  expect(
+    (await admin.db.doc(`publicContent/${fixture.batchId}-book`).get()).data()
+      ?.published
+  ).toBe(false)
+  await rollbackSyntheticAccounts(fixture.batchId)
+  for (const a of fixture.accounts) {
+    await expect(admin.auth.getUser(a.uid)).rejects.toMatchObject({
+      code: 'auth/user-not-found',
+    })
+    expect((await admin.db.doc(`profiles/${a.uid}`).get()).exists).toBe(false)
+  }
+  expect(await rollbackSyntheticAccounts(fixture.batchId)).toMatchObject({
+    idempotent: true,
+  })
+})
+it('refuses migration collisions, changed manifests and rollback of modified records', async () => {
+  const { migrateSyntheticAccounts, rollbackSyntheticAccounts } = await import(
+    '../../lib/firebase/synthetic-migration'
+  )
+  const fixture = migrationFixture('conflict')
+  await migrateSyntheticAccounts(fixture)
+  await expect(
+    migrateSyntheticAccounts({
+      ...fixture,
+      accounts: fixture.accounts.map((a) => ({
+        ...a,
+        displayName: 'Synthetic changed fixture',
+      })),
+    })
+  ).rejects.toMatchObject({ status: 409 })
+  await admin.db
+    .doc(`profiles/${fixture.accounts[0].uid}`)
+    .update({ displayName: 'Synthetic independently edited' })
+  await expect(
+    rollbackSyntheticAccounts(fixture.batchId)
+  ).rejects.toMatchObject({ status: 409 })
+  expect((await admin.auth.getUser(fixture.accounts[0].uid)).disabled).toBe(
+    true
+  )
+  expect(
+    (await admin.db.doc(`citizens/${fixture.accounts[0].uid}`).get()).exists
+  ).toBe(true)
+  const collision = migrationFixture('preexisting')
+  await admin.auth.createUser({
+    uid: collision.accounts[0].uid,
+    email: collision.accounts[0].email,
+    disabled: true,
+  })
+  await expect(migrateSyntheticAccounts(collision)).rejects.toMatchObject({
+    status: 409,
+  })
+  expect(
+    (await admin.db.doc(`migrationRuns/${collision.batchId}`).get()).exists
+  ).toBe(false)
+})
+it('leaves a recoverable journal when rollback Auth deletion fails and safely retries', async () => {
+  const { migrateSyntheticAccounts, rollbackSyntheticAccounts } = await import(
+    '../../lib/firebase/synthetic-migration'
+  )
+  const fixture = migrationFixture('retry')
+  await migrateSyntheticAccounts(fixture)
+  const failure = vi
+    .spyOn(admin.auth, 'deleteUser')
+    .mockRejectedValueOnce(new Error('synthetic outage'))
+  try {
+    await expect(rollbackSyntheticAccounts(fixture.batchId)).rejects.toThrow()
+  } finally {
+    failure.mockRestore()
+  }
+  expect(
+    (await admin.db.doc(`migrationRuns/${fixture.batchId}`).get()).data()?.state
+  ).toBe('rollback-pending-auth')
+  await rollbackSyntheticAccounts(fixture.batchId)
+  expect(
+    (await admin.db.doc(`migrationRuns/${fixture.batchId}`).get()).data()?.state
+  ).toBe('rolled-back')
+})
+
+it('reads each public category independently, excludes drafts, and paginates without cross-category leakage', async () => {
+  const { getFirebasePublicContentPage, PUBLIC_KINDS } = await import(
+    '../../lib/firebase/public-content'
+  )
+  for (const kind of PUBLIC_KINDS)
+    await admin.db
+      .doc(`publicContent/synthetic-${kind}`)
+      .set({ kind, title: `Synthetic ${kind}`, published: true })
+  for (const kind of PUBLIC_KINDS)
+    expect(
+      (await getFirebasePublicContentPage(kind)).items.map((item) => item.kind)
+    ).toEqual([kind])
+  for (let n = 0; n < 21; n++)
+    await admin.db
+      .doc(`publicContent/synthetic-book-${String(n).padStart(2, '0')}`)
+      .set({ kind: 'book', title: 'Synthetic paginated book', published: true })
+  await admin.db.doc('publicContent/synthetic-book-draft').set({
+    kind: 'book',
+    title: 'Synthetic unpublished book',
+    published: false,
+  })
+  const first = await getFirebasePublicContentPage('book'),
+    second = await getFirebasePublicContentPage('book', first.nextCursor!)
+  expect(first.items).toHaveLength(20)
+  expect(second.items).toHaveLength(2)
+  expect(
+    new Set([...first.items, ...second.items].map((item) => item.id)).size
+  ).toBe(22)
+  await expect(
+    getFirebasePublicContentPage('book', '../private')
+  ).rejects.toMatchObject({ status: 400 })
+})
+it('protects the account-control HTTP endpoint against missing authentication, CSRF and caller-supplied privileges', async () => {
+  const { POST } = await import('../../app/api/firebase/accounts/route')
+  expect(
+    (await POST(request('accounts', { targetUid: B, action: 'deactivate' })))
+      .status
+  ).toBe(401)
+  const cookie = await exchangeFirebaseSession(await idToken('synthetic-owner'))
+  const bad = request(
+    'accounts',
+    { targetUid: B, action: 'deactivate' },
+    cookie
+  )
+  bad.headers.delete('X-KC-CSRF')
+  expect((await POST(bad)).status).toBe(403)
+  expect(
+    (
+      await POST(
+        request(
+          'accounts',
+          { targetUid: B, action: 'deactivate', role: 'owner' },
+          cookie
+        )
+      )
+    ).status
+  ).toBe(400)
+})
+
+it('refuses rollback of changed Auth identities and detects document collisions before importing accounts', async () => {
+  const { migrateSyntheticAccounts, rollbackSyntheticAccounts } = await import(
+    '../../lib/firebase/synthetic-migration'
+  )
+  const fixture = migrationFixture('authchanged')
+  await migrateSyntheticAccounts(fixture)
+  await admin.auth.updateUser(fixture.accounts[0].uid, { disabled: false })
+  await expect(
+    rollbackSyntheticAccounts(fixture.batchId)
+  ).rejects.toMatchObject({ status: 409 })
+  expect(
+    (await admin.db.doc(`profiles/${fixture.accounts[0].uid}`).get()).exists
+  ).toBe(true)
+  await admin.auth.updateUser(fixture.accounts[0].uid, { disabled: true })
+  await rollbackSyntheticAccounts(fixture.batchId)
+  const collision = migrationFixture('doccollision')
+  await admin.db.doc(`profiles/${collision.accounts[0].uid}`).set({
+    uid: collision.accounts[0].uid,
+    displayName: 'Synthetic preexisting',
+  })
+  await expect(migrateSyntheticAccounts(collision)).rejects.toMatchObject({
+    status: 409,
+  })
+  await expect(
+    admin.auth.getUser(collision.accounts[0].uid)
+  ).rejects.toMatchObject({ code: 'auth/user-not-found' })
+})
+it('recovers a partially created synthetic batch without deleting unrecorded or preexisting identities', async () => {
+  const { migrateSyntheticAccounts, rollbackSyntheticAccounts } = await import(
+    '../../lib/firebase/synthetic-migration'
+  )
+  const fixture = migrationFixture('partial'),
+    original = admin.auth.createUser.bind(admin.auth)
+  const failure = vi
+    .spyOn(admin.auth, 'createUser')
+    .mockImplementationOnce(original)
+    .mockRejectedValueOnce(new Error('synthetic outage'))
+  try {
+    await expect(migrateSyntheticAccounts(fixture)).rejects.toMatchObject({
+      status: 503,
+    })
+  } finally {
+    failure.mockRestore()
+  }
+  const journal = (
+    await admin.db.doc(`migrationRuns/${fixture.batchId}`).get()
+  ).data()!
+  expect(journal.state).toBe('preparing')
+  expect(journal.auth).toHaveLength(1)
+  await rollbackSyntheticAccounts(fixture.batchId)
+  await expect(admin.auth.getUser(journal.auth[0].uid)).rejects.toMatchObject({
+    code: 'auth/user-not-found',
+  })
 })

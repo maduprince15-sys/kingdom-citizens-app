@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { firebaseEmulatorConfig } from '../../../../lib/firebase/emulator-config'
 import {
-  getFirebasePublicContent,
+  getFirebasePublicContentPage,
   PUBLIC_KINDS,
   type PublicKind,
 } from '../../../../lib/firebase/public-content'
@@ -20,8 +20,10 @@ const labels: Record<PublicKind, string> = {
 }
 export default async function FirebaseResourcesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ kind: string }>
+  searchParams: Promise<{ after?: string }>
 }) {
   try {
     firebaseEmulatorConfig()
@@ -31,12 +33,19 @@ export default async function FirebaseResourcesPage({
   if ((await headers()).get('host') !== 'localhost:3443') notFound()
   const { kind } = await params
   if (!PUBLIC_KINDS.includes(kind as PublicKind)) notFound()
-  let items: Awaited<ReturnType<typeof getFirebasePublicContent>> = [],
+  let items: Awaited<ReturnType<typeof getFirebasePublicContentPage>>['items'] =
+      [],
+    nextCursor: string | null = null,
     unavailable = false
   try {
-    items = (await getFirebasePublicContent()).filter(
-      (item) => item.kind === kind
+    const page = await getFirebasePublicContentPage(
+      kind as PublicKind,
+      (
+        await searchParams
+      ).after
     )
+    items = page.items
+    nextCursor = page.nextCursor
   } catch {
     unavailable = true
   }
@@ -49,6 +58,16 @@ export default async function FirebaseResourcesPage({
         <h1 className="my-6 text-2xl font-semibold text-yellow-200">
           {labels[kind as PublicKind]}
         </h1>
+        {nextCursor && (
+          <Link
+            className="mb-4 inline-block text-yellow-200 underline"
+            href={`/firebase-dev/resources/${kind}?after=${encodeURIComponent(
+              nextCursor
+            )}`}
+          >
+            More resources →
+          </Link>
+        )}
         {items.length ? (
           <ul className="space-y-3">
             {items.map((item) => (

@@ -10,7 +10,12 @@ import {
   FirebaseAccessError,
   verifyFirebaseSession,
 } from '../../../../lib/firebase/session'
-import { publishFirebaseContent } from '../../../../lib/firebase/public-content'
+import {
+  publishFirebaseContent,
+  getFirebasePublicContentPage,
+  PUBLIC_KINDS,
+  type PublicKind,
+} from '../../../../lib/firebase/public-content'
 export async function POST(request: NextRequest) {
   try {
     guardFirebaseRequest(request, true)
@@ -24,6 +29,27 @@ export async function POST(request: NextRequest) {
       body.content
     )
     return firebaseReply({ success: true })
+  } catch (error) {
+    return firebaseError(error)
+  }
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    guardFirebaseRequest(request)
+    const params = request.nextUrl.searchParams,
+      kind = params.get('kind')
+    if (
+      !PUBLIC_KINDS.includes(kind as PublicKind) ||
+      [...params.keys()].some((key) => !['kind', 'after'].includes(key))
+    )
+      throw new FirebaseAccessError(400)
+    return firebaseReply(
+      await getFirebasePublicContentPage(
+        kind as PublicKind,
+        params.get('after') ?? undefined
+      )
+    )
   } catch (error) {
     return firebaseError(error)
   }

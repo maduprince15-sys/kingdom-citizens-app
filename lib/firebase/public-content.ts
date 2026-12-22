@@ -1,4 +1,5 @@
 import 'server-only'
+import { FieldPath } from 'firebase-admin/firestore'
 import {
   canManageBooks,
   canManageConnectLinks,
@@ -165,6 +166,7 @@ export async function getFirebasePublicContent(): Promise<
   return snapshot.docs
     .flatMap((doc) => {
       try {
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(doc.id)) return []
         return [{ ...validPublicContent(doc.data()), id: doc.id }]
       } catch {
         return []
@@ -175,4 +177,44 @@ export async function getFirebasePublicContent(): Promise<
         (a.displayOrder ?? 1000) - (b.displayOrder ?? 1000) ||
         a.title.localeCompare(b.title)
     )
+}
+
+/** Category-scoped pagination avoids starving books/channels behind other content. */
+export async function getFirebasePublicContentPage(
+  kind: PublicKind,
+  after?: string
+) {
+  if (
+    !PUBLIC_KINDS.includes(kind) ||
+    (after !== undefined && !/^[A-Za-z0-9_-]{1,80}$/.test(after))
+  )
+    throw new FirebaseAccessError(400)
+  const { db } = firebaseEmulatorAdmin()
+  let query = db
+    .collection('publicContent')
+    .where('published', '==', true)
+    .where('kind', '==', kind)
+    .orderBy(FieldPath.documentId())
+    .limit(20)
+  if (after) query = query.startAfter(after)
+  const snapshot = await query.get()
+  const items = snapshot.docs.flatMap((doc) => {
+    try {
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(doc.id)) return []
+      const value = validPublicContent(doc.data())
+      return value.published && value.kind === kind
+        ? [{ ...value, id: doc.id }]
+        : []
+    } catch {
+      return []
+    }
+  })
+  return {
+    items,
+    nextCursor:
+      snapshot.size === 20 &&
+      /^[A-Za-z0-9_-]{1,80}$/.test(snapshot.docs[snapshot.size - 1].id)
+        ? snapshot.docs[snapshot.size - 1].id
+        : null,
+  }
 }
