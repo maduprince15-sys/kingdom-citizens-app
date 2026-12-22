@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import PublicHeader from '../../components/PublicHeader'
 import PublicFooter from '../../components/PublicFooter'
 import { createClient } from '../../../lib/supabase/server'

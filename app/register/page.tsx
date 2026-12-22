@@ -1,5 +1,7 @@
 'use client'
 
+import Image from 'next/image'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { FormEvent, useEffect, useMemo, useState } from 'react'
@@ -135,7 +137,7 @@ export default function RegisterPage() {
       <section className='flex min-h-screen items-center justify-center px-4 py-10'>
         <div className='w-full max-w-md overflow-hidden rounded-[2rem] kc-glass shadow-2xl shadow-black/50'>
           <div className='p-6 pb-3 text-center'>
-            <img
+            <Image width={1536} height={1024} sizes='192px'
               src='/kingdom-citizens-logo.png'
               alt='The Kingdom Citizens'
               className='mx-auto h-auto w-full max-w-[12rem] object-contain'

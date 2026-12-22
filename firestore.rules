@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function citizen() {
+      return request.auth != null && request.auth.token.email_verified == true &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+        exists(/databases/$(database)/documents/citizens/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/citizens/$(request.auth.uid)).data.uid == request.auth.uid &&
+        get(/databases/$(database)/documents/citizens/$(request.auth.uid)).data.active == true &&
+        request.auth.token.auth_time > get(/databases/$(database)/documents/citizens/$(request.auth.uid)).data.revokedBefore;
+    }
+    function bounded() { return request.query.limit != null && request.query.limit <= 20; }
+    match /citizens/{uid} {
+      allow get: if citizen() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /profiles/{uid} {
+      allow get: if citizen() && request.auth.uid == uid && resource.data.uid == uid;
+      allow list, create, delete: if false;
+      allow update: if citizen() && request.auth.uid == uid && resource.data.uid == uid && request.resource.data.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','bio','updatedAt']) &&
+        request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 80 &&
+        (!('bio' in request.resource.data) || request.resource.data.bio is string && request.resource.data.bio.size() <= 500) &&
+        request.resource.data.updatedAt == request.time;
+    }
+    match /directory/{uid} {
+      allow get: if citizen() && resource.data.optIn == true && resource.data.keys().hasOnly(['uid','displayName','optIn']) && resource.data.uid == uid;
+      allow list: if citizen() && bounded() && resource.data.optIn == true && resource.data.keys().hasOnly(['uid','displayName','optIn']);
+      allow write: if false;
+    }
+    match /publicContent/{id} {
+      allow get: if resource.data.published == true && resource.data.keys().hasOnly(['kind','title','summary','url','published','displayOrder','date','time','platform']);
+      allow list: if bounded() && resource.data.published == true && resource.data.keys().hasOnly(['kind','title','summary','url','published','displayOrder','date','time','platform']);
+      allow write: if false;
+    }
+    // Sessions, imports, roles, drafts, push tokens, messages and attachments
+    // have no client grant. Admin SDK access must be authorized separately.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

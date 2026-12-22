@@ -1,0 +1,10 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "publicContent",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"kind","order":"ASCENDING"},{"fieldPath":"published","order":"ASCENDING"}]
+    }
+  ],
+  "fieldOverrides": []
+}

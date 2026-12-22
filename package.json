@@ -15,7 +15,13 @@
     "typecheck": "tsc --noEmit",
     "lint:auth": "eslint proxy.ts lib/auth lib/android-google-auth.ts app/auth app/api/auth app/login app/register app/forgot-password app/update-password app/dashboard/LogoutButton.tsx app/dashboard/page.tsx app/profile/page.tsx app/members/page.tsx app/page.tsx app/components/PublicHeader.tsx app/components/GoogleLoginButton.tsx app/components/AndroidAuthReturnHandler.tsx tests vitest.config.ts",
     "test:two-citizen": "node scripts/test-isolated-two-citizen.mjs",
-    "test:two-citizen:config": "node scripts/check-isolated-two-citizen-config.mjs"
+    "test:two-citizen:config": "node scripts/check-isolated-two-citizen-config.mjs",
+    "test:firebase": "node scripts/firebase-emulator-test.mjs test",
+    "firebase:emulators": "node scripts/firebase-emulator-test.mjs start",
+    "dev:firebase": "node scripts/firebase-candidate-dev.mjs",
+    "test:firebase:hosted-gate": "node scripts/test-firebase-hosted-gate.mjs",
+    "firebase:hosted:check": "node scripts/check-firebase-hosted-preparation.mjs",
+    "firebase:hosted:plan": "node scripts/prepare-firebase-hosted-tests.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",
@@ -27,14 +33,17 @@
     "@capacitor/push-notifications": "^8.1.1",
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.104.1",
+    "firebase": "13.5.1",
     "firebase-admin": "^14.0.0",
     "next": "16.2.4",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@electric-sql/pglite": "0.5.16",
+    "@firebase/rules-unit-testing": "6.0.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/react": "16.3.2",
     "@types/node": "^20",
@@ -43,6 +52,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
     "fake-indexeddb": "6.2.8",
+    "firebase-tools": "15.40.0",
     "jsdom": "28.0.0",
     "tailwindcss": "^4",
     "typescript": "^5",

@@ -17,6 +17,8 @@ type MultiPushPayload = Omit<PushPayload, 'token'> & {
 }
 
 function getServiceAccount() {
+  // Candidate emulator processes must never contact hosted push services.
+  if (process.env.KC_FIREBASE_MODE === 'emulator') return null
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
 
   if (serviceAccountJson) {
@@ -49,11 +51,22 @@ function getFirebaseMessaging() {
     throw new Error('Firebase push is not configured.')
   }
 
-  const app =
-    getApps()[0] ||
-    initializeApp({
-      credential: cert(serviceAccount),
-    })
+  const projectId = serviceAccount.projectId || serviceAccount.project_id
+  if (
+    typeof projectId !== 'string' ||
+    !projectId ||
+    (process.env.FIREBASE_PROJECT_ID &&
+      process.env.FIREBASE_PROJECT_ID !== projectId)
+  ) {
+    throw new Error('Firebase push project identity mismatch.')
+  }
+  const name = 'kingdom-citizens-push'
+  let app = getApps().find((item) => item.name === name)
+  if (app && app.options.projectId !== projectId) {
+    throw new Error('Firebase push project identity mismatch.')
+  }
+  if (!app)
+    app = initializeApp({ projectId, credential: cert(serviceAccount) }, name)
 
   return getMessaging(app)
 }

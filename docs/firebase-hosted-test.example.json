@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "purpose": "isolated-test",
+  "projectId": null,
+  "projectNumber": null,
+  "authDomain": null,
+  "webAppId": null,
+  "previewOrigin": null,
+  "androidPackageId": "com.kingdomcitizens.app.beta",
+  "billingPlan": "SPARK",
+  "excludedProjectIds": [],
+  "isolationReviewReference": null,
+  "googleProviderEnabled": false,
+  "emailPasswordEnabled": false,
+  "hostedWritesEnabled": false
+}
