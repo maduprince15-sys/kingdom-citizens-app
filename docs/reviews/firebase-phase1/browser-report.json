@@ -1,0 +1,20 @@
+{
+  "environment": "Local HTTPS + Firebase Auth/Firestore emulators only",
+  "project": "demo-kingdom-citizens-migration",
+  "syntheticAccountsOnly": true,
+  "checks": [
+    "390px and 360px homepage without horizontal overflow",
+    "Four primary navigation destinations and working Home return",
+    "Bookshop and YouTube routes remain in candidate",
+    "Registration and emulator email verification",
+    "Sign-in and server-session persistence across refresh",
+    "HttpOnly Secure SameSite=Strict cookie",
+    "No persistent browser Auth credential",
+    "Logout and immediate old-cookie rejection",
+    "No browser requests outside loopback",
+    "No browser runtime errors"
+  ],
+  "hostedGoogleOAuth": "NOT VERIFIED",
+  "androidWebView": "NOT VERIFIED",
+  "productionModified": false
+}

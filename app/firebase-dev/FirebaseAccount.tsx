@@ -36,10 +36,14 @@ async function post(path: string, body: Record<string, unknown>) {
 }
 export default function FirebaseAccount({
   citizen,
+  initialMode = 'login',
 }: {
   citizen: Citizen | null
+  initialMode?: 'login' | 'register'
 }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'recover'>(
+    initialMode
+  )
   const [email, setEmail] = useState(''),
     [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false),
@@ -97,7 +101,8 @@ export default function FirebaseAccount({
     return (
       <section className="space-y-4" aria-label="My Citizenship Profile">
         <h2 className="text-xl font-semibold text-yellow-200">
-          Welcome, Citizen {citizen.displayName}
+          Welcome, Citizen
+          {citizen.displayName === 'Citizen' ? '' : ` ${citizen.displayName}`}
         </h2>
         <dl>
           <dt>My Citizenship Profile</dt>

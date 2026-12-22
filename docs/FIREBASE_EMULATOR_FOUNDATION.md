@@ -46,3 +46,9 @@ Every server request verifies Auth revocation/account state plus current authori
 ## Still pending before hosted acceptance
 
 Dedicated owner-approved Firebase test project (separate from Neneka), authorized domains/provider configuration and native package/callback proof; hosted Rules/session revocation and email delivery; source identity/role mapping and synthetic import/restore drill; content publishing and remaining feature parity; security review; explicit cutover approval. No real records or credentials are needed for this emulator phase. Messaging, encryption lifecycle, private attachments and Android migration remain gated.
+
+## Compact mobile candidate
+
+The existing mobile presentation was reused from development commits `525c804` / `e263a84`, rather than rebuilt. `/app` remains the existing-provider preview of that concept. `/firebase-dev/home` uses the isolated Firestore public-content adapter, and its Library, Gatherings, Account and resource links stay within the candidate. The original public website is preserved. No ministry content has been imported; empty states are intentional.
+
+`POST /api/firebase/content` accepts only validated public projection fields, with the established per-kind role permissions (including Finance for giving). It checks both the previous and proposed content kind to prevent permission changes by relabeling an existing record. Direct client publishing stays denied. No private records are spread into public content. Drafts and malformed projections are excluded, and link URLs require HTTPS with no credentials. Public catalog reads are currently capped at 20 records; larger catalogs and cursor pagination remain later parity work.

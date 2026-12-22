@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import Link from 'next/link'
 import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { firebaseEmulatorConfig } from '../../lib/firebase/emulator-config'
@@ -10,7 +11,11 @@ import {
 } from '../../lib/firebase/session'
 import FirebaseAccount from './FirebaseAccount'
 export const dynamic = 'force-dynamic'
-export default async function FirebaseCandidatePage() {
+export default async function FirebaseCandidatePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>
+}) {
   try {
     firebaseEmulatorConfig()
   } catch {
@@ -33,7 +38,7 @@ export default async function FirebaseCandidatePage() {
         )
       ) {
         return (
-          <main className="p-8">
+          <main id="app-content" className="p-8">
             The local Firebase candidate is unavailable. Restart the emulators
             and try again.
           </main>
@@ -42,7 +47,7 @@ export default async function FirebaseCandidatePage() {
     }
   }
   return (
-    <main className="min-h-screen bg-[radial-gradient(ellipse_at_top,#350914,#050303_65%)] px-5 py-8 text-white">
+    <main id="app-content" className="min-h-screen bg-[radial-gradient(ellipse_at_top,#350914,#050303_65%)] px-5 py-8 text-white">
       <div className="mx-auto max-w-md rounded-3xl border border-yellow-200/20 bg-black/25 p-6">
         <header className="mb-6 flex items-center gap-3">
           <Image
@@ -63,7 +68,18 @@ export default async function FirebaseCandidatePage() {
           Local Firebase candidate · Synthetic accounts only. This does not
           migrate or access existing ministry accounts.
         </p>
-        <FirebaseAccount citizen={citizen} />
+        <FirebaseAccount
+          citizen={citizen}
+          initialMode={
+            (await searchParams).mode === 'register' ? 'register' : 'login'
+          }
+        />
+        <Link
+          href="/firebase-dev/home"
+          className="mt-6 inline-block text-sm text-yellow-200 underline"
+        >
+          Explore the ministry homepage
+        </Link>
       </div>
     </main>
   )

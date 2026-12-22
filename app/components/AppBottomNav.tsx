@@ -8,9 +8,9 @@ const destinations: { href: string; label: string; icon: MinistryIconName }[] = 
   { href: '/public/meetings', label: 'Gatherings', icon: 'calendar' },
   { href: '/dashboard', label: 'Account', icon: 'account' },
 ]
-export default function AppBottomNav() {
+export default function AppBottomNav({ items = destinations }: { items?: typeof destinations }) {
   const pathname = usePathname()
-  return <nav className="kc-app-nav" aria-label="App navigation">{destinations.map(item => {
+  return <nav className="kc-app-nav" aria-label="App navigation">{items.map(item => {
     const active = item.href === '/app' ? pathname === '/app' || pathname.startsWith('/app/') : pathname === item.href
     return <Link key={item.href} href={item.href} aria-current={active ? pathname === item.href ? 'page' : 'location' : undefined}><MinistryIcon name={item.icon} /><span>{item.label}</span></Link>
   })}</nav>
