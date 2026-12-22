@@ -41,7 +41,7 @@ Owner direction, 2026-12-21: replace the Supabase backend with a dedicated Fireb
 ## Acceptance and reporting
 - Each implementation step: tests, typecheck, lint, production-mode build and reviewable development commit. Run Auth/Firestore emulator rules tests for positive and negative authorization, direct SDK and privileged server endpoint paths, and no production network fallback. Browser and Android acceptance are distinct.
 - Maintain issue #3 with exact commits, results and READY/PENDING/BLOCKED. Do not let the prior recurring Supabase development work alter the Firebase candidate branch; coordinate or pause conflicting work explicitly.
-- Current status: assessment complete for the inspected source; Firebase project ownership/identity, free-tier constraints, emulator implementation, migration tests and all hosted verification pending. No credential inspected, no environment values changed, no member data copied, no production deployment authorized.
+- Initial assessment status (superseded by issue #3 and the implementation documents): assessment complete for the inspected source; Firebase project ownership/identity, free-tier constraints, emulator implementation, migration tests and all hosted verification pending. No credential inspected, no environment values changed, no member data copied, no production deployment authorized.
 
 ## Official references to recheck before implementation
 - https://firebase.google.com/docs/auth/admin/import-users
@@ -49,3 +49,7 @@ Owner direction, 2026-12-21: replace the Supabase backend with a dedicated Fireb
 - https://firebase.google.com/docs/auth/admin/manage-cookies
 - https://firebase.google.com/docs/emulator-suite
 - https://firebase.google.com/pricing
+
+## Hosted-preparation milestone
+
+Emulator Auth, sessions, default-deny rules and the compact homepage are implemented. The next development milestone adds restrictive account controls, synthetic-only migration/rollback rehearsal, per-category public catalog pagination, and offline hosted/Android configuration validation. See `FIREBASE_HOSTED_INTEGRATION_PREPARATION.md` and issue #3 for actual verification evidence. Hosted writes and genuine provider/device acceptance still await owner-approved isolated configuration; no Production cutover is authorized.
