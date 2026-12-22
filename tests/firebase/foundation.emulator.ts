@@ -444,14 +444,12 @@ it('directory opt-in projection never exposes email or allows client writes', as
       email: 'synthetic@example.invalid',
     })
   )
-  await admin.db
-    .doc(`directory/${C}`)
-    .set({
-      uid: C,
-      displayName: 'Unsafe fixture',
-      optIn: true,
-      email: 'private@example.invalid',
-    })
+  await admin.db.doc(`directory/${C}`).set({
+    uid: C,
+    displayName: 'Unsafe fixture',
+    optIn: true,
+    email: 'private@example.invalid',
+  })
   await assertFails(getDoc(doc(db(A), `directory/${C}`)))
 })
 it('public reads require published allowlisted projections and bounded queries', async () => {
@@ -479,14 +477,12 @@ it('public reads require published allowlisted projections and bounded queries',
     .doc('publicContent/draft')
     .set({ kind: 'book', title: 'Synthetic draft', published: false })
   await assertFails(getDoc(doc(anon, 'publicContent/draft')))
-  await admin.db
-    .doc('publicContent/leak')
-    .set({
-      kind: 'book',
-      title: 'Unsafe fixture',
-      published: true,
-      email: 'private@example.invalid',
-    })
+  await admin.db.doc('publicContent/leak').set({
+    kind: 'book',
+    title: 'Unsafe fixture',
+    published: true,
+    email: 'private@example.invalid',
+  })
   await assertFails(getDoc(doc(anon, 'publicContent/leak')))
 })
 
@@ -567,4 +563,138 @@ it('rejects disabled accounts and incomplete imported identity records without o
   expect((await admin.db.doc(`citizens/${B}`).get()).data()?.role).toBe(
     'member'
   )
+})
+
+it.each(ALL_ROLES)(
+  'enforces the existing %s publishing permission matrix through server transactions',
+  async (role) => {
+    const { publishFirebaseContent } = await import(
+      '../../lib/firebase/public-content'
+    )
+    const context = await verifyFirebaseSession(
+      await exchangeFirebaseSession(await idToken(`synthetic-${role}`))
+    )
+    const kinds = [
+      'book',
+      'channel',
+      'announcement',
+      'gathering',
+      'study',
+      'teaching',
+      'music',
+      'giving',
+    ] as const
+    const allowed: Record<string, readonly string[]> = {
+      owner: [],
+      admin: kinds,
+      moderator: ['announcement', 'gathering'],
+      teacher: ['announcement', 'study', 'teaching'],
+      finance: ['giving'],
+      member: [],
+    }
+    for (const kind of kinds) {
+      const operation = publishFirebaseContent(
+        context,
+        `synthetic-${role}-${kind}`,
+        { kind, title: 'Synthetic fixture only', published: true }
+      )
+      if (allowed[role].includes(kind))
+        await expect(operation).resolves.toBeUndefined()
+      else await expect(operation).rejects.toMatchObject({ status: 403 })
+    }
+  }
+)
+it('sanitizes public projections, excludes drafts and rejects arbitrary content fields', async () => {
+  const { getFirebasePublicContent, publishFirebaseContent } = await import(
+    '../../lib/firebase/public-content'
+  )
+  const context = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken('synthetic-admin'))
+  )
+  await publishFirebaseContent(context, 'synthetic-book', {
+    kind: 'book',
+    title: 'Synthetic fixture only',
+    published: true,
+  })
+  await publishFirebaseContent(context, 'synthetic-draft', {
+    kind: 'book',
+    title: 'Synthetic draft only',
+    published: false,
+  })
+  await admin.db.doc('publicContent/synthetic-unsafe').set({
+    kind: 'book',
+    title: 'Synthetic unsafe fixture',
+    published: true,
+    email: 'private@example.invalid',
+  })
+  const records = await getFirebasePublicContent()
+  expect(records.map((item) => item.id)).toEqual(['synthetic-book'])
+  await expect(
+    publishFirebaseContent(context, 'bad', {
+      kind: 'book',
+      title: 'Synthetic',
+      published: true,
+      email: 'private@example.invalid',
+    })
+  ).rejects.toMatchObject({ status: 400 })
+})
+it('prevents content kind changes from bypassing permissions and rejects revoked publishers', async () => {
+  const { publishFirebaseContent } = await import(
+    '../../lib/firebase/public-content'
+  )
+  const context = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken('synthetic-teacher'))
+  )
+  await admin.db
+    .doc('publicContent/giving')
+    .set({ kind: 'giving', title: 'Synthetic giving fixture', published: true })
+  await expect(
+    publishFirebaseContent(context, 'giving', {
+      kind: 'study',
+      title: 'Synthetic replacement',
+      published: true,
+    })
+  ).rejects.toMatchObject({ status: 403 })
+  await logoutFirebaseSessions(context)
+  await expect(
+    publishFirebaseContent(context, 'new', {
+      kind: 'study',
+      title: 'Synthetic',
+      published: true,
+    })
+  ).rejects.toThrow()
+})
+it('authorizes the publishing HTTP endpoint independently of Admin SDK rules bypass', async () => {
+  const { POST: contentPost } = await import(
+    '../../app/api/firebase/content/route'
+  )
+  const payload = {
+    id: 'synthetic-book',
+    content: { kind: 'book', title: 'Synthetic fixture only', published: true },
+  }
+  expect((await contentPost(request('content', payload))).status).toBe(401)
+  const cookie = await exchangeFirebaseSession(await idToken('synthetic-admin'))
+  expect((await contentPost(request('content', payload, cookie))).status).toBe(
+    200
+  )
+  const forged = request('content', payload, cookie)
+  forged.headers.set('Origin', 'https://evil.invalid')
+  expect((await contentPost(forged)).status).toBe(403)
+})
+
+it('fails closed on mismatched imported profile or authority UIDs', async () => {
+  const context = await verifyFirebaseSession(
+    await exchangeFirebaseSession(await idToken(B))
+  )
+  await admin.db.doc(`profiles/${B}`).update({ uid: C })
+  await expect(firebaseOwnProfile(context)).rejects.toMatchObject({
+    status: 401,
+  })
+  await assertFails(getDoc(doc(db(B), `profiles/${B}`)))
+  await admin.db.doc(`profiles/${B}`).update({ uid: B })
+  await admin.db.doc(`citizens/${B}`).update({ uid: C })
+  await expect(
+    exchangeFirebaseSession(await idToken(B))
+  ).rejects.toThrow()
+  await assertFails(getDoc(doc(db(B), `profiles/${B}`)))
 })

@@ -2,12 +2,13 @@
 import { getApps, initializeApp } from 'firebase/app'
 import {
   connectAuthEmulator,
-  getAuth,
+  initializeAuth,
+  browserPopupRedirectResolver,
+  type Auth,
   inMemoryPersistence,
-  setPersistence,
 } from 'firebase/auth'
 import { FIREBASE_DEMO_PROJECT, FIREBASE_EMULATOR_APP } from './emulator-config'
-let ready: Promise<ReturnType<typeof getAuth>> | undefined
+let ready: Promise<Auth> | undefined
 /** This candidate cannot initialize on a hosted or differently addressed origin. */
 export function firebaseEmulatorBrowserAuth() {
   if (
@@ -31,12 +32,14 @@ export function firebaseEmulatorBrowserAuth() {
           },
           name
         )
-      const auth = getAuth(app)
+      const auth = initializeAuth(app, {
+        persistence: inMemoryPersistence,
+        popupRedirectResolver: browserPopupRedirectResolver,
+      })
       if (!auth.emulatorConfig)
         connectAuthEmulator(auth, 'http://127.0.0.1:9099', {
           disableWarnings: true,
         })
-      await setPersistence(auth, inMemoryPersistence)
       return auth
     })()
   return ready

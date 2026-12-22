@@ -159,7 +159,7 @@ export async function verifyFirebaseSession(
     sid,
   }
 }
-async function transactionActor(
+export async function firebaseTransactionActor(
   tx: Transaction,
   context: FirebaseSessionContext
 ) {
@@ -185,10 +185,11 @@ async function transactionActor(
 export async function firebaseOwnProfile(context: FirebaseSessionContext) {
   const { db } = firebaseEmulatorAdmin()
   return db.runTransaction(async (tx) => {
-    const actor = await transactionActor(tx, context),
+    const actor = await firebaseTransactionActor(tx, context),
       profile = await tx.get(db.doc(`profiles/${context.uid}`))
     if (!profile.exists) throw new FirebaseAccessError(401)
     const p = profile.data()!
+    if (p.uid !== context.uid) throw new FirebaseAccessError(401)
     return {
       uid: context.uid,
       displayName: p.displayName,
@@ -201,7 +202,7 @@ export async function firebaseOwnProfile(context: FirebaseSessionContext) {
 export async function logoutFirebaseSessions(context: FirebaseSessionContext) {
   const { auth, db } = firebaseEmulatorAdmin()
   await db.runTransaction(async (tx) => {
-    const actor = await transactionActor(tx, context)
+    const actor = await firebaseTransactionActor(tx, context)
     tx.update(db.doc(`citizens/${context.uid}`), {
       sessionGeneration: actor.sessionGeneration + 1,
       revokedBefore: Math.max(
@@ -225,7 +226,7 @@ export async function changeFirebaseRole(
   fresh(context.authTime)
   const { db } = firebaseEmulatorAdmin()
   await db.runTransaction(async (tx) => {
-    const actor = await transactionActor(tx, context),
+    const actor = await firebaseTransactionActor(tx, context),
       ref = db.doc(`citizens/${targetUid}`),
       snapshot = await tx.get(ref)
     const target = authority(snapshot.data(), targetUid)
