@@ -1,5 +1,5 @@
 {
-  "environment": "Local HTTPS + Firebase Auth/Firestore emulators only",
+  "environment": "Local production-mode Next.js HTTPS + Firebase Auth/Firestore emulators only",
   "project": "demo-kingdom-citizens-migration",
   "syntheticAccountsOnly": true,
   "checks": [
@@ -16,5 +16,6 @@
   ],
   "hostedGoogleOAuth": "NOT VERIFIED",
   "androidWebView": "NOT VERIFIED",
-  "productionModified": false
+  "productionModified": false,
+  "nodeRuntime": "CommonJS require(ESM) disabled, matching hosted restriction"
 }

@@ -18,7 +18,8 @@
     "test:two-citizen:config": "node scripts/check-isolated-two-citizen-config.mjs",
     "test:firebase": "node scripts/firebase-emulator-test.mjs test",
     "firebase:emulators": "node scripts/firebase-emulator-test.mjs start",
-    "dev:firebase": "node scripts/firebase-candidate-dev.mjs"
+    "dev:firebase": "node scripts/firebase-candidate-dev.mjs",
+    "test:firebase:hosted-gate": "node scripts/test-firebase-hosted-gate.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",

@@ -1,7 +1,24 @@
 import { resolve } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, existsSync } from 'node:fs'
 export const project = 'demo-kingdom-citizens-migration'
+export function assertNoFirebaseDotenvFiles() {
+  const names = [
+    '.env',
+    '.env.local',
+    '.env.production',
+    '.env.production.local',
+    '.env.development',
+    '.env.development.local',
+    '.env.test',
+    '.env.test.local',
+  ]
+  if (names.some((name) => existsSync(name)))
+    throw new Error(
+      'Firebase candidate requires a clean workspace without dotenv files. No hosted fallback is permitted.'
+    )
+}
 export function firebaseEmulatorEnvironment() {
+  assertNoFirebaseDotenvFiles()
   const expected = {
     KC_FIREBASE_MODE: 'emulator',
     KC_FIREBASE_PROJECT_ID: project,
