@@ -46,7 +46,7 @@ if (
               id: 'google-oauth',
               assert: [
                 'real Google provider on approved domain, in external/native-supported browser',
-                'Firebase SDK manages state/PKCE; cancel, replay and wrong-origin denied',
+                'Verify SDK/provider state, nonce and applicable PKCE; cancel, replay and wrong-origin denied',
                 'no email-only account linking or UID replacement',
                 'return to exact approved Preview, no tokens in navigation URI',
               ],

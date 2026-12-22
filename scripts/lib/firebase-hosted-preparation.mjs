@@ -79,9 +79,9 @@ export function validateFirebaseHostedPreparation(input) {
     input.excludedProjectIds.some((id) => typeof id !== 'string' || !id)
   )
     deny()
-  if (input.excludedProjectIds.length < 2)
+  if (input.excludedProjectIds.length < 1)
     missing.push(
-      'excludedProjectIds (ministry Production and private-project identities)'
+      'excludedProjectIds (all known other Firebase projects; private project required)'
     )
   if (input.excludedProjectIds.includes(input.projectId)) deny()
   if (input.previewOrigin) {

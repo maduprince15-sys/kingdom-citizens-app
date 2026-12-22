@@ -113,3 +113,13 @@ it('refuses a hosted execution switch before loading any project or SDK', () => 
   expect(result.status).toBe(2)
   expect(result.stderr).toContain('Hosted test execution is not enabled')
 })
+
+it('does not require inventing a Production Firebase project when Production still uses Supabase', () => {
+  expect(
+    validateFirebaseHostedPreparation({
+      ...safe,
+      excludedProjectIds: ['synthetic-private-project'],
+      isolationReviewReference: 'owner-reviewed-no-production-firebase',
+    })
+  ).toMatchObject({ status: 'READY_FOR_REVIEW', hostedWritesEnabled: false })
+})
